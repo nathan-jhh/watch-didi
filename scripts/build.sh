@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# 构建腕上打车 APK，产物复制到 dist/，并打印包名和签名 SHA1（申请滴图地图 Key 时要填）。
+# 构建腕上滴滴打车 APK，产物复制到 dist/，并打印包名和签名 SHA1（申请滴图地图 Key 时要填）。
 # 用法：scripts/build.sh
 # 可选环境变量：
 #   JAVA_HOME           JDK 17 或更高（默认自动找 Android Studio 自带的 JDK）
 #   ANDROID_HOME        Android SDK 路径（默认自动查找常见位置）
 #   HTTPS_PROXY         需要代理时设置，例如 http://127.0.0.1:7890，会转交给 Gradle
-#   WRIST_RIDE_MIRROR   设为 aliyun 时优先用阿里云 Maven 镜像
+#   WATCH_DIDI_MIRROR   设为 aliyun 时优先用阿里云 Maven 镜像
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source scripts/common.sh
@@ -35,10 +35,10 @@ if [[ -n $proxy ]]; then
 fi
 
 ./gradlew --no-daemon -q assembleRelease
-rm -f dist/wrist-ride-*.apk
+rm -f dist/watch-didi-*.apk
 mkdir -p dist
-cp app/build/outputs/apk/release/wrist-ride-*.apk dist/
-out=$(ls dist/wrist-ride-*.apk | head -1)
+cp app/build/outputs/apk/release/watch-didi-*.apk dist/
+out=$(ls dist/watch-didi-*.apk | head -1)
 
 bt=$(ls -d "$sdk"/build-tools/* 2>/dev/null | sort -V | tail -1)
 sha1=""
@@ -46,6 +46,6 @@ if [[ -x $bt/apksigner ]]; then
     sha1=$("$bt/apksigner" verify --print-certs "$out" | awk -F': ' '/SHA-1 digest/ {print $2; exit}' \
         | tr 'a-f' 'A-F' | sed 's/../&:/g; s/:$//')
 fi
-printf '\n构建完成：\n'; ls -1 "$PWD"/dist/wrist-ride-*.apk
-printf '包名：app.wristride\n'
+printf '\n构建完成：\n'; ls -1 "$PWD"/dist/watch-didi-*.apk
+printf '包名：io.homelab.wristdidi\n'
 [[ -n $sha1 ]] && printf '签名 SHA1：%s\n（申请滴图地图 Key 时填写包名和这个 SHA1）\n' "$sha1"

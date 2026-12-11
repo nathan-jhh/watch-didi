@@ -1,4 +1,4 @@
-package app.wristride;
+package io.homelab.wristdidi;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -18,9 +18,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class RideMonitor extends Service {
-    static final String UPDATE = "app.wristride.RIDE_UPDATED";
+    static final String UPDATE = "io.homelab.wristdidi.RIDE_UPDATED";
     /** 界面回到前台时请求立即查单；距上次查单不足 MIN_FOREGROUND_GAP 时沿用原计划。 */
-    private static final String POLL_NOW = "app.wristride.POLL_NOW";
+    private static final String POLL_NOW = "io.homelab.wristdidi.POLL_NOW";
     private static final String CHANNEL = "production_ride";
     private static final int NOTICE = 3108, FINISHED = 3109;
     private static final long MIN_FOREGROUND_GAP = 20000;
@@ -65,7 +65,7 @@ public final class RideMonitor extends Service {
         PendingIntent pending = PendingIntent.getActivity(this, 0, open,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(this, CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_info)
-                .setContentTitle("腕上打车").setContentText(message).setContentIntent(pending)
+                .setContentTitle("腕上滴滴打车").setContentText(message).setContentIntent(pending)
                 .setOnlyAlertOnce(true).setOngoing(ongoing).setAutoCancel(!ongoing).build();
     }
 
@@ -136,7 +136,7 @@ public final class RideMonitor extends Service {
     }
 
     private void broadcast() {
-        sendBroadcast(new Intent(UPDATE).setPackage(getPackageName()), "app.wristride.INTERNAL");
+        sendBroadcast(new Intent(UPDATE).setPackage(getPackageName()), "io.homelab.wristdidi.INTERNAL");
     }
 
     @Override public void onDestroy() {

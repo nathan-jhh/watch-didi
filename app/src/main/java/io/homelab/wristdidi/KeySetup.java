@@ -1,4 +1,4 @@
-package app.wristride;
+package io.homelab.wristdidi;
 
 import android.content.ContentProvider;
 import android.content.ContentValues;
@@ -13,7 +13,7 @@ import android.os.Process;
  *
  * 只接受 adb shell（uid 2000）和 root 调用，手表上的其他应用调用会被拒绝。
  * 电脑端用 scripts/set-keys.sh，它最终执行：
- *   adb shell content call --uri content://app.wristride.setup --method mcp --arg <Key>
+ *   adb shell content call --uri content://io.homelab.wristdidi.setup --method mcp --arg <Key>
  * 方法：
  *   mcp    先向滴滴验证，通过后加密保存滴滴 MCP Key（有进行中行程时拒绝更换）
  *   map    加密保存滴图地图 Key（地图 Key 只能在手表上实际加载地图时验证）
@@ -46,7 +46,9 @@ public final class KeySetup extends ContentProvider {
                     String key = arg == null ? "" : arg.trim();
                     if (!SecretStore.validMapKey(key)) return reply(false, "地图 Key 格式不对：请复制滴图控制台里完整的 Key");
                     SecretStore.saveMap(getContext(), key);
-                    return reply(true, "滴图地图 Key 已保存，打开地图选点即可验证");
+                    return reply(true, WatchMap.privacyAgreed(getContext())
+                            ? "滴图地图 Key 已保存，打开地图选点即可验证"
+                            : "滴图地图 Key 已保存。首次使用前请在手表「设置 › 滴图地图」同意隐私说明");
                 }
                 default:
                     return reply(false, "未知方法：" + method);

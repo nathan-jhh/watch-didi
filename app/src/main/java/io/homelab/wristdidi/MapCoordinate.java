@@ -1,4 +1,4 @@
-package app.wristride;
+package io.homelab.wristdidi;
 
 import android.location.Location;
 import org.json.JSONException;

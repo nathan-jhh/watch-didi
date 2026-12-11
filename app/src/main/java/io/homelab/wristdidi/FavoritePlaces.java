@@ -1,4 +1,4 @@
-package app.wristride;
+package io.homelab.wristdidi;
 
 import android.content.Context;
 import android.content.SharedPreferences;

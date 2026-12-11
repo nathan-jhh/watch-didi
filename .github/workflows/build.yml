@@ -49,13 +49,33 @@ jobs:
       - name: 构建
         run: scripts/build.sh
 
+      - name: 打包工具与声明
+        run: |
+          ver=$(sed -n "s/.*versionName '\\(.*\\)'.*/\\1/p" app/build.gradle)
+          zip -r "dist/watch-didi-tools-${ver}.zip" scripts PRIVACY.md THIRD_PARTY_NOTICES.md LICENSE licenses
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          sha1=$("$bt/apksigner" verify --print-certs dist/*armeabi-v7a.apk | awk -F': ' '/SHA-1 digest/ {print toupper($2); exit}' | sed 's/../&:/g; s/:$//')
+          {
+            echo "包名：\`io.homelab.wristdidi\`"
+            echo
+            echo "签名 SHA1：\`${sha1}\`（申请滴图地图 Key 时填写）"
+            echo
+            echo "安装包不含任何 Key，请用自己的滴滴 MCP Key。第三方组件声明见工具包中的 THIRD_PARTY_NOTICES.md。"
+          } > dist/release-notes.md
+          cat dist/release-notes.md
+
       - uses: actions/upload-artifact@v4
         with:
-          name: wrist-ride-apk
-          path: dist/*.apk
+          name: watch-didi-apk
+          path: |
+            dist/*.apk
+            dist/*.zip
 
       - name: 发布 Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/*.apk
+          body_path: dist/release-notes.md
+          files: |
+            dist/*.apk
+            dist/*.zip

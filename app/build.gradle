@@ -8,15 +8,16 @@ def keyFile = rootProject.file('keystore.properties')
 if (keyFile.isFile()) keyFile.withInputStream { keyProps.load(it) }
 
 android {
-    namespace 'app.wristride'
+    namespace 'io.homelab.wristdidi'
     compileSdk 30
     buildToolsVersion '34.0.0'
 
     defaultConfig {
-        applicationId 'app.wristride'
+        applicationId 'io.homelab.wristdidi'
         minSdk 26
         targetSdk 30
-        versionCode 1
+        // 接续开源前的私有版本（最后为 0.9.3／45），保证能覆盖安装、保留手表上的数据。
+        versionCode 46
         versionName '1.0.0'
     }
 
@@ -58,11 +59,11 @@ android {
     lint { abortOnError false; checkReleaseBuilds false }
 }
 
-// 产物命名为 wrist-ride-<版本>-<ABI>.apk。
+// 产物命名为 watch-didi-<版本>-<ABI>.apk。
 android.applicationVariants.configureEach { variant ->
     variant.outputs.configureEach { output ->
         def abi = output.getFilter(com.android.build.OutputFile.ABI) ?: 'universal'
-        outputFileName = "wrist-ride-${variant.versionName}-${abi}.apk"
+        outputFileName = "watch-didi-${variant.versionName}-${abi}.apk"
     }
 }
 

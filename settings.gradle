@@ -1,10 +1,10 @@
-// 腕上打车（WristRide）Gradle 设置。
+// 腕上滴滴打车（watch-didi）Gradle 设置。
 // 滴图地图 SDK 不在 Maven 仓库里，也不能随仓库分发：首次构建时从滴滴官方地址下载到
 // third_party/dimap/，核对 SHA-256 后作为本地依赖使用（该目录已被 .gitignore 排除）。
 
 pluginManagement {
     repositories {
-        if (System.getenv('WRIST_RIDE_MIRROR') == 'aliyun') {
+        if (System.getenv('WATCH_DIDI_MIRROR') == 'aliyun') {
             maven { url 'https://maven.aliyun.com/repository/google' }
             maven { url 'https://maven.aliyun.com/repository/gradle-plugin' }
         }
@@ -43,8 +43,8 @@ if (!dimapAar.isFile() || sha256(dimapAar) != dimapSha256) {
     part.renameTo(dimapAar)
 }
 
-// 国内网络可设环境变量 WRIST_RIDE_MIRROR=aliyun，优先使用阿里云镜像。
-def useAliyun = System.getenv('WRIST_RIDE_MIRROR') == 'aliyun'
+// 国内网络可设环境变量 WATCH_DIDI_MIRROR=aliyun，优先使用阿里云镜像。
+def useAliyun = System.getenv('WATCH_DIDI_MIRROR') == 'aliyun'
 
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
@@ -58,5 +58,5 @@ dependencyResolutionManagement {
         flatDir { dirs dimapDir }
     }
 }
-rootProject.name = 'wrist-ride'
+rootProject.name = 'watch-didi'
 include ':app'

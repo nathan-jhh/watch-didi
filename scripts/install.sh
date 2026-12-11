@@ -22,7 +22,7 @@ apk=${1:-}
 if [[ -z $apk ]]; then
     IFS=, read -ra abis <<< "$abi"
     for a in "${abis[@]}"; do
-        apk=$(ls -t dist/wrist-ride-*-"$a".apk 2>/dev/null | head -1 || true)
+        apk=$(ls -t dist/watch-didi-*-"$a".apk 2>/dev/null | head -1 || true)
         [[ -n $apk ]] && break
     done
 fi
@@ -30,9 +30,9 @@ fi
 
 info "正在安装 $(basename "$apk")（约 20 MB，手表上可能需要一两分钟）…"
 "${A[@]}" install -r "$apk"
-"${A[@]}" shell pm grant app.wristride android.permission.ACCESS_FINE_LOCATION 2>/dev/null || true
-"${A[@]}" shell pm grant app.wristride android.permission.ACCESS_COARSE_LOCATION 2>/dev/null || true
-"${A[@]}" shell am start -n app.wristride/.MainActivity >/dev/null 2>&1
+"${A[@]}" shell pm grant io.homelab.wristdidi android.permission.ACCESS_FINE_LOCATION 2>/dev/null || true
+"${A[@]}" shell pm grant io.homelab.wristdidi android.permission.ACCESS_COARSE_LOCATION 2>/dev/null || true
+"${A[@]}" shell am start -n io.homelab.wristdidi/.MainActivity >/dev/null 2>&1
 info "已安装并打开。"
 
 if [[ -t 0 ]]; then

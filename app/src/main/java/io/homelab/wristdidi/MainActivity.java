@@ -1,4 +1,4 @@
-package app.wristride;
+package io.homelab.wristdidi;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -48,7 +48,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 public final class MainActivity extends Activity {
-    private static final String INTERNAL = "app.wristride.INTERNAL";
+    private static final String INTERNAL = "io.homelab.wristdidi.INTERNAL";
     private static final int BG = 0xff121315, SURFACE = 0xff24262a, INK = 0xfff5f3ee;
     private static final int MUTED = 0xffc2bfb8, ORANGE = 0xffffab72;
     private static final int ROW_HEIGHT = 40, ROW_GAP = 4;
@@ -177,7 +177,7 @@ public final class MainActivity extends Activity {
     private JSONObject demoRide;
 
     private void handlePickupDemo(Intent intent) {
-        if (intent == null || !"app.wristride.PICKUP_DEMO".equals(intent.getAction())) return;
+        if (intent == null || !"io.homelab.wristdidi.PICKUP_DEMO".equals(intent.getAction())) return;
         if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0) return;
         try {
             JSONObject r = new JSONObject().put("id", "demo")
@@ -384,7 +384,7 @@ public final class MainActivity extends Activity {
     }
 
     private void home(String message) {
-        begin("腕上打车", null);
+        begin("腕上滴滴打车", null);
         if (!message.isEmpty()) add(text(message, 14, ORANGE), 4);
         if (!SecretStore.configured(this)) {
             largeAction("设置滴滴连接", true, true, () -> network(""));
@@ -610,6 +610,7 @@ public final class MainActivity extends Activity {
         boolean saved = SecretStore.mapConfigured(this);
         add(text(saved ? "已设置，可在下方更换" : "用于接驾地图和地图选点", 13, MUTED), 4);
         add(text("地图 Key 很长，建议在电脑上运行 scripts/set-keys.sh 写入", 11, MUTED), 4);
+        mapPrivacy();
         EditText key = entry("", saved ? "新的地图 Key" : "滴图控制台的 Key", 2048);
         key.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD |
                 InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
@@ -627,6 +628,27 @@ public final class MainActivity extends Activity {
             Toast.makeText(this, "地图 Key 已保存", Toast.LENGTH_SHORT).show();
         });
         body.requestFocus();
+    }
+
+    /** 滴图隐私说明与同意开关：同意前不初始化地图 SDK，其余打车功能不受影响。 */
+    private void mapPrivacy() {
+        add(text("隐私说明", 13, INK), 2);
+        add(text("地图由滴滴地图（滴图）SDK 提供。启用后，SDK 会在手表上收集位置、设备型号与系统版本、"
+                + "网络类型、Wi-Fi 与基站信息、IP 地址等，用于显示地图，按《滴滴地图隐私政策》处理。"
+                + "政策全文见 lbs.xiaojukeji.com 合规中心，或本项目 PRIVACY.md。", 11, MUTED), 4);
+        if (WatchMap.privacyAgreed(this)) {
+            add(text("已同意，可使用地图选点和接驾地图", 11, MUTED), 4);
+            action("撤回同意并停用地图", false, true, () -> {
+                releaseMap();
+                WatchMap.setPrivacyAgreed(this, false);
+                mapKey("已停用地图");
+            });
+        } else {
+            action("同意并启用地图", true, true, () -> {
+                WatchMap.setPrivacyAgreed(this, true);
+                mapKey("已同意，地图已启用");
+            });
+        }
     }
 
     private EditText entry(String value, String hint, int max) {
@@ -659,6 +681,7 @@ public final class MainActivity extends Activity {
     /** 地图选点：起点用已选上车点或手表定位，没有时先定位。 */
     private void mapPicker(Runnable parent) {
         if (!SecretStore.mapConfigured(this)) { mapKey("请先填写滴图地图 Key，再用地图选点"); return; }
+        if (!WatchMap.privacyAgreed(this)) { mapKey("使用地图前，请先阅读并同意下方隐私说明"); return; }
         com.dmap.api.maps.model.LatLng start = places[0] == null ? null
                 : WatchMap.point(places[0].optString("lat"), places[0].optString("lng"));
         if (start == null && localFix != null) {

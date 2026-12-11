@@ -1,4 +1,4 @@
-# 腕上打车 WristRide
+# 腕上滴滴打车（watch-didi）
 
 在智能手表上直接叫网约车：选上车点、选目的地、看价格、下单、看司机位置，全程不用掏手机。
 
@@ -16,7 +16,20 @@
 - **取消订单**：在手表上直接取消。
 - **省电**：没有进行中的行程时不在后台联网；有行程时按状态 30～60 秒查一次，遇到限流自动退避。
 
-## 三步上手
+## 上手
+
+### 方式一：下载现成的安装包（不用构建）
+
+1. 到本仓库的 **Releases** 页面下载：
+   - `watch-didi-<版本>-armeabi-v7a.apk`：32 位手表，例如 OPPO Watch 3；
+   - `watch-didi-<版本>-arm64-v8a.apk`：64 位手表和手机；
+   - `watch-didi-tools-<版本>.zip`：安装和写入 Key 的脚本。
+2. 手表开启 ADB 调试并连上电脑，解压工具包，运行 `scripts/install.sh <下载的 APK>`。也可以直接 `adb install <APK>`。
+3. 按提示写入你自己的滴滴 MCP Key。
+
+安装包里**不含任何人的 Key**，装好后必须用你自己的 Key 才能叫车。
+
+### 方式二：自己构建
 
 需要一台电脑（macOS、Linux 或 Windows 的 WSL）和手表的 ADB 调试连接。
 
@@ -36,8 +49,8 @@ scripts/set-keys.sh
 | 准备项 | 是否必需 | 从哪里来 |
 |---|---|---|
 | 滴滴 MCP Key | 必需 | [滴滴 MCP 开放平台](https://mcp.didichuxing.com/)，用滴滴账号登录后激活 |
-| 滴图地图 Key | 可选（不填则没有地图选点和接驾地图，其余功能正常） | 滴滴地图开放平台，按包名和签名 SHA1 申请 |
-| JDK 17+、Android SDK | 构建需要 | 安装 Android Studio 即可全部获得 |
+| 滴图地图 Key | 可选（不填则没有地图选点和接驾地图，其余功能正常） | 滴滴地图开放平台，用你自己的账号按包名 `io.homelab.wristdidi` 和安装包的签名 SHA1 申请 |
+| JDK 17+、Android SDK | 只有自己构建才需要 | 安装 Android Studio 即可全部获得 |
 | 手表开启 ADB 调试 | 安装需要 | 手表的开发者选项 |
 
 Key 很长，在手表上手输几乎不可能。`scripts/set-keys.sh` 会经 ADB 把 Key 直接写进手表。Key 只在手表上用 Android Keystore 加密保存，电脑上不留副本。
@@ -71,6 +84,7 @@ Key 很长，在手表上手输几乎不可能。`scripts/set-keys.sh` 会经 AD
 - Key 用 Android Keystore 里不可导出的 AES 密钥加密保存，关闭了系统备份，换手表也不会被带走。
 - 写入 Key 的接口只允许 ADB 调用，手表上的其他应用无法读取或篡改 Key。
 - 常用地点、上车次数只保存在手表本机。
+- 地图 SDK 只有在你于手表上阅读并同意隐私说明后才会启用。详见 [隐私说明](PRIVACY.md)。
 
 ## 使用须知
 
@@ -80,4 +94,6 @@ Key 很长，在手表上手输几乎不可能。`scripts/set-keys.sh` 会经 AD
 
 ## 许可证
 
-[MIT](LICENSE)。滴图地图 SDK 由滴滴提供，构建时从滴滴官方地址下载，不包含在本仓库中，使用时须遵守其许可条款。
+- 本项目源代码：[MIT](LICENSE)。
+- 安装包内含的第三方组件（AndroidX、Glide、Okio 等开源库，以及滴滴提供的闭源滴图地图 SDK）各自遵循其许可证，见 [第三方组件声明](THIRD_PARTY_NOTICES.md) 和 `licenses/` 目录。分发安装包时请一并提供。
+- 滴图地图 SDK 不包含在本仓库中，构建时从滴滴官方地址下载。

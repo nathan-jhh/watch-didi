@@ -1,4 +1,4 @@
-package app.wristride;
+package io.homelab.wristdidi;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -54,7 +54,7 @@ final class GatewayClient {
         }
     }
 
-    static SharedPreferences prefs(Context c) { return c.getSharedPreferences("wrist_ride", Context.MODE_PRIVATE); }
+    static SharedPreferences prefs(Context c) { return c.getSharedPreferences("wrist_didi", Context.MODE_PRIVATE); }
 
     static JSONObject savePickup(Context c, JSONObject place) throws Rejected {
         synchronized (ORDER) {

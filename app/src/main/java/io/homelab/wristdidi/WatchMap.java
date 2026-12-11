@@ -1,4 +1,4 @@
-package app.wristride;
+package io.homelab.wristdidi;
 
 import android.app.Activity;
 import android.content.Context;
@@ -30,11 +30,30 @@ final class WatchMap {
 
     private WatchMap() { }
 
-    /** 用手表上加密保存的滴图 Key 初始化 SDK；Key 变更后重新初始化。 */
+    /** 用户是否已在手表上阅读并同意滴图隐私说明（滴图合规要求：同意前不得初始化 SDK）。 */
+    private static final String PRIVACY_PREF = "didimap_privacy_agreed";
+
+    static boolean privacyAgreed(Context c) {
+        return GatewayClient.prefs(c).getBoolean(PRIVACY_PREF, false);
+    }
+
+    /** 记录同意或撤回；撤回后同步告知 SDK，并让下次使用地图时重新检查。 */
+    static synchronized void setPrivacyAgreed(Context c, boolean agreed) {
+        GatewayClient.prefs(c).edit().putBoolean(PRIVACY_PREF, agreed).apply();
+        if (!agreed && initializedKey != null) {
+            DMapMapViewClientPrivacy.updatePrivacyAgree(c.getApplicationContext(), false);
+            initializedKey = null;
+        }
+    }
+
+    /** 用手表上加密保存的滴图 Key 初始化 SDK；Key 变更后重新初始化。未同意隐私说明时不初始化。 */
     static synchronized void init(Context c) throws Exception {
+        if (!privacyAgreed(c))
+            throw new GatewayClient.Rejected("使用地图前，请在「设置 › 滴图地图」阅读并同意隐私说明");
         String key = SecretStore.loadMap(c);
         if (key.equals(initializedKey)) return;
         Context app = c.getApplicationContext();
+        // 隐私说明已在 mapKey 页面展示（含滴图隐私政策），且用户已点「同意」。
         DMapMapViewClientPrivacy.updatePrivacyShow(app, true, true);
         DMapMapViewClientPrivacy.updatePrivacyAgree(app, true);
         DiDiAuth.setGetter(new DiDiAuth.Getter() {

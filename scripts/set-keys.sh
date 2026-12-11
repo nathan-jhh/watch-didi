@@ -11,8 +11,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 source scripts/common.sh
 
-PKG=app.wristride
-URI=content://app.wristride.setup
+PKG=io.homelab.wristdidi
+URI=content://io.homelab.wristdidi.setup
 want_mcp=1 want_map=1
 case ${1:-} in
     --mcp) want_map=0 ;;
@@ -24,7 +24,7 @@ esac
 adb=$(find_adb)
 dev=$(pick_device "$adb")
 A=("$adb" -s "$dev")
-"${A[@]}" shell pm path "$PKG" >/dev/null 2>&1 || die "手表上还没有安装腕上打车，请先运行 scripts/install.sh。"
+"${A[@]}" shell pm path "$PKG" >/dev/null 2>&1 || die "手表上还没有安装腕上滴滴打车，请先运行 scripts/install.sh。"
 
 # 部分手表（如 OPPO）禁止 adb 直接拉起未运行的应用，先打开应用再写入。
 "${A[@]}" shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1
