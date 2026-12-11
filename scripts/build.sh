@@ -43,7 +43,7 @@ out=$(ls dist/watch-didi-*.apk | head -1)
 bt=$(ls -d "$sdk"/build-tools/* 2>/dev/null | sort -V | tail -1)
 sha1=""
 if [[ -x $bt/apksigner ]]; then
-    sha1=$("$bt/apksigner" verify --print-certs "$out" | awk -F': ' '/SHA-1 digest/ {print $2; exit}' \
+    sha1=$("$bt/apksigner" verify --print-certs "$out" | awk '/SHA-1 digest/ {print $NF; exit}' \
         | tr 'a-f' 'A-F' | sed 's/../&:/g; s/:$//')
 fi
 printf '\n构建完成：\n'; ls -1 "$PWD"/dist/watch-didi-*.apk

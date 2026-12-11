@@ -55,7 +55,7 @@ jobs:
           ver=$(sed -n "s/.*versionName '\\(.*\\)'.*/\\1/p" app/build.gradle)
           zip -r "dist/watch-didi-tools-${ver}.zip" scripts PRIVACY.md THIRD_PARTY_NOTICES.md LICENSE licenses
           bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          sha1=$("$bt/apksigner" verify --print-certs dist/*armeabi-v7a.apk | awk -F': ' '/SHA-1 digest/ {print toupper($2); exit}' | sed 's/../&:/g; s/:$//')
+          sha1=$("$bt/apksigner" verify --print-certs dist/*armeabi-v7a.apk | awk '/SHA-1 digest/ {print toupper($NF); exit}' | sed 's/../&:/g; s/:$//')
           {
             echo "包名：\`io.homelab.wristdidi\`"
             echo
