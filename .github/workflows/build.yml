@@ -20,10 +20,11 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
-
-      - name: 安装 SDK 组件
-        run: sdkmanager "platforms;android-30" "build-tools;34.0.0"
+      - name: 安装 SDK 组件（使用构建机预装的 Android SDK）
+        run: |
+          sdkm="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkm" --licenses > /dev/null || true
+          "$sdkm" "platforms;android-30" "build-tools;34.0.0" > /dev/null
 
       - name: 配置签名（有 Secrets 时）
         env:
