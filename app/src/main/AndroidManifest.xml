@@ -1,0 +1,37 @@
+<!-- 包名、版本号和 SDK 版本见 app/build.gradle。 -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <uses-feature android:name="android.hardware.type.watch" android:required="false" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- 应用内部广播（行程更新）只允许同签名应用收发。 -->
+    <permission android:name="app.wristride.INTERNAL" android:protectionLevel="signature" />
+    <uses-permission android:name="app.wristride.INTERNAL" />
+    <!-- 仅 OPPO 手表需要：系统 bm.manager 只查是否声明此权限，才允许行程中不切低功耗芯片表盘（见 SmartModeHold）。其他设备上无影响。 -->
+    <uses-permission android:name="com.heytap.accessory.permission.ACCESSORY_FRAMEWORK" />
+    <!-- 滴图 SDK 的清单带有华为应用市场权限，本应用不需要。 -->
+    <uses-permission android:name="com.huawei.appmarket.service.commondata.permission.GET_COMMON_DATA"
+        tools:node="remove" />
+    <application android:label="腕上打车" tools:replace="android:allowBackup,android:label"
+        android:icon="@drawable/ic_launcher" android:allowBackup="false"
+        android:usesCleartextTraffic="false"
+        android:theme="@android:style/Theme.Material.NoActionBar">
+        <!-- Wear OS：声明可独立运行，不依赖手机端配套应用。 -->
+        <meta-data android:name="com.google.android.wearable.standalone" android:value="true" />
+        <service android:name=".RideMonitor" android:exported="false" />
+        <!-- 电脑经 ADB 写入 Key：exported 以便 adb shell 调用，call() 内只放行 shell／root，见 KeySetup。 -->
+        <provider android:name=".KeySetup" android:authorities="app.wristride.setup"
+            android:exported="true" />
+        <activity android:name=".MainActivity" android:exported="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

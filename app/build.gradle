@@ -1,0 +1,81 @@
+plugins { id 'com.android.application' }
+
+// 签名：有 keystore.properties 就用你自己的发布密钥（见 docs/构建与发布.md），
+// 否则用本机 Android 调试密钥（~/.android/debug.keystore，不存在时自动生成），开箱即可构建。
+// 注意：滴图地图 Key 绑定「包名 + 签名 SHA1」，换签名后要在滴图控制台更新 SHA1。
+def keyProps = new Properties()
+def keyFile = rootProject.file('keystore.properties')
+if (keyFile.isFile()) keyFile.withInputStream { keyProps.load(it) }
+
+android {
+    namespace 'app.wristride'
+    compileSdk 30
+    buildToolsVersion '34.0.0'
+
+    defaultConfig {
+        applicationId 'app.wristride'
+        minSdk 26
+        targetSdk 30
+        versionCode 1
+        versionName '1.0.0'
+    }
+
+    // 按 CPU 架构分别出包，每个约 20 MB：armeabi-v7a 给 32 位手表（如 OPPO Watch 3），
+    // arm64-v8a 给 64 位设备。scripts/install.sh 会按手表的 ABI 自动挑选。
+    splits {
+        abi {
+            enable true
+            reset()
+            include 'armeabi-v7a', 'arm64-v8a'
+            universalApk false
+        }
+    }
+
+    signingConfigs {
+        release {
+            if (keyProps.getProperty('storeFile')) {
+                storeFile rootProject.file(keyProps.getProperty('storeFile'))
+                storePassword keyProps.getProperty('storePassword')
+                keyAlias keyProps.getProperty('keyAlias')
+                keyPassword keyProps.getProperty('keyPassword')
+                storeType keyProps.getProperty('storeType', 'PKCS12')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig keyProps.getProperty('storeFile') ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    lint { abortOnError false; checkReleaseBuilds false }
+}
+
+// 产物命名为 wrist-ride-<版本>-<ABI>.apk。
+android.applicationVariants.configureEach { variant ->
+    variant.outputs.configureEach { output ->
+        def abi = output.getFilter(com.android.build.OutputFile.ABI) ?: 'universal'
+        outputFileName = "wrist-ride-${variant.versionName}-${abi}.apk"
+    }
+}
+
+dependencies {
+    // 滴图 Android 地图 SDK，由 settings.gradle 下载并核对 SHA-256，不进仓库。
+    implementation(name: 'android-mapsdk-v1.0.477', ext: 'aar')
+    // 以下为滴图接入文档列出的依赖。
+    implementation 'androidx.appcompat:appcompat:1.2.0'
+    implementation 'androidx.legacy:legacy-support-v4:1.0.0'
+    implementation 'androidx.constraintlayout:constraintlayout:1.1.3'
+    implementation 'androidx.media:media:1.0.0'
+    implementation 'org.greenrobot:eventbus:3.1.1'
+    implementation 'com.github.bumptech.glide:glide:4.11.0'
+    implementation 'com.squareup.wire:wire-runtime:1.6.1'
+    implementation 'com.squareup.okio:okio:2.8.0'
+}

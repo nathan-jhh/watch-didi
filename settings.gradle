@@ -1,0 +1,62 @@
+// 腕上打车（WristRide）Gradle 设置。
+// 滴图地图 SDK 不在 Maven 仓库里，也不能随仓库分发：首次构建时从滴滴官方地址下载到
+// third_party/dimap/，核对 SHA-256 后作为本地依赖使用（该目录已被 .gitignore 排除）。
+
+pluginManagement {
+    repositories {
+        if (System.getenv('WRIST_RIDE_MIRROR') == 'aliyun') {
+            maven { url 'https://maven.aliyun.com/repository/google' }
+            maven { url 'https://maven.aliyun.com/repository/gradle-plugin' }
+        }
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+def dimapVersion = '1.0.477'
+def dimapSha256 = '93b97fcf97bac52b18f1957d7b5d71e3ec4665369b4c65b6b81be1ba1fe35e4a'
+def dimapDir = new File(settingsDir, 'third_party/dimap')
+def dimapAar = new File(dimapDir, "android-mapsdk-v${dimapVersion}.aar")
+
+def sha256 = { File f ->
+    def md = java.security.MessageDigest.getInstance('SHA-256')
+    f.withInputStream { is -> byte[] buf = new byte[65536]; int n; while ((n = is.read(buf)) > 0) md.update(buf, 0, n) }
+    md.digest().encodeHex().toString()
+}
+
+if (!dimapAar.isFile() || sha256(dimapAar) != dimapSha256) {
+    dimapDir.mkdirs()
+    def url = "https://lbs.didistatic.com/dimap-web-opensdk-public/openmap-doc/android-mapsdk-v${dimapVersion}.aar"
+    println "下载滴图地图 SDK：$url"
+    def part = new File(dimapDir, dimapAar.name + '.part')
+    def conn = new URL(url).openConnection()
+    conn.connectTimeout = 30000
+    conn.readTimeout = 300000
+    conn.inputStream.withStream { input -> part.withOutputStream { it << input } }
+    def got = sha256(part)
+    if (got != dimapSha256) {
+        part.delete()
+        throw new GradleException("滴图地图 SDK 校验失败（SHA-256 $got），请稍后重试或检查网络代理")
+    }
+    dimapAar.delete()
+    part.renameTo(dimapAar)
+}
+
+// 国内网络可设环境变量 WRIST_RIDE_MIRROR=aliyun，优先使用阿里云镜像。
+def useAliyun = System.getenv('WRIST_RIDE_MIRROR') == 'aliyun'
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        if (useAliyun) {
+            maven { url 'https://maven.aliyun.com/repository/google' }
+            maven { url 'https://maven.aliyun.com/repository/public' }
+        }
+        google()
+        mavenCentral()
+        flatDir { dirs dimapDir }
+    }
+}
+rootProject.name = 'wrist-ride'
+include ':app'

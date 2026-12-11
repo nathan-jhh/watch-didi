@@ -1,0 +1,23 @@
+# 构建产物与缓存
+build/
+dist/
+.gradle/
+.kotlin/
+*.apk
+*.aab
+*.idsig
+# 第三方 SDK（构建时自动下载）
+third_party/
+# IDE 与本机配置
+.idea/
+*.iml
+local.properties
+.DS_Store
+# 签名与密钥：永远不要提交
+keystore.properties
+*.jks
+*.keystore
+*.p12
+*.pem
+keys.env
+*-key.txt
