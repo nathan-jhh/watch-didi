@@ -30,7 +30,12 @@ export ANDROID_HOME=$sdk
 proxy=${HTTPS_PROXY:-${https_proxy:-}}
 if [[ -n $proxy ]]; then
     hp=${proxy#*://}; hp=${hp%%/*}; hp=${hp##*@}
-    export GRADLE_OPTS="${GRADLE_OPTS:-} -Dhttps.proxyHost=${hp%:*} -Dhttps.proxyPort=${hp##*:} -Dhttp.proxyHost=${hp%:*} -Dhttp.proxyPort=${hp##*:}"
+    host=$hp port=""
+    # 只有写了数字端口时才传端口，否则让 Java 用默认端口。
+    if [[ $hp =~ ^(.+):([0-9]+)$ ]]; then host=${BASH_REMATCH[1]} port=${BASH_REMATCH[2]}; fi
+    opts="-Dhttps.proxyHost=$host -Dhttp.proxyHost=$host"
+    [[ -n $port ]] && opts="$opts -Dhttps.proxyPort=$port -Dhttp.proxyPort=$port"
+    export GRADLE_OPTS="${GRADLE_OPTS:-} $opts"
     info "经代理 ${hp} 下载依赖"
 fi
 
@@ -40,7 +45,7 @@ mkdir -p dist
 cp app/build/outputs/apk/release/watch-didi-*.apk dist/
 out=$(ls dist/watch-didi-*.apk | head -1)
 
-bt=$(ls -d "$sdk"/build-tools/* 2>/dev/null | sort -V | tail -1)
+bt=$(ls -d "$sdk"/build-tools/* 2>/dev/null | sort -V | tail -1 || true)
 sha1=""
 if [[ -x $bt/apksigner ]]; then
     sha1=$("$bt/apksigner" verify --print-certs "$out" | awk '/SHA-1 digest/ {print $NF; exit}' \

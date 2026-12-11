@@ -42,8 +42,17 @@ final class WatchLocation {
         this.callback = callback;
     }
 
+    /** LocationManager.isLocationEnabled() 从 Android 9（API 28）才有，8.x 用系统设置判断。 */
+    @SuppressWarnings("deprecation")
+    private boolean locationEnabled(Context c) {
+        if (android.os.Build.VERSION.SDK_INT >= 28) return manager.isLocationEnabled();
+        return android.provider.Settings.Secure.getInt(c.getContentResolver(),
+                android.provider.Settings.Secure.LOCATION_MODE,
+                android.provider.Settings.Secure.LOCATION_MODE_OFF) != android.provider.Settings.Secure.LOCATION_MODE_OFF;
+    }
+
     void start(Context c) {
-        if (!manager.isLocationEnabled()) {
+        if (!locationEnabled(c)) {
             finish(null, "请先打开手表的位置信息");
             return;
         }

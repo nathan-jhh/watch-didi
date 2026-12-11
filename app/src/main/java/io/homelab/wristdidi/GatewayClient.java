@@ -24,7 +24,7 @@ final class GatewayClient {
     private static final Object ORDER = new Object();
     private static JSONObject quote;
     private static long quoteUntil, lastPoll, lastAccountPoll;
-    private static boolean accountMissedRide;
+    private static volatile boolean accountMissedRide;
     private static volatile boolean rideSyncFailed;
 
     static boolean rideSyncFailed() { return rideSyncFailed; }
@@ -175,7 +175,8 @@ final class GatewayClient {
             JSONObject reply;
             try (InputStream in = c.getInputStream()) {
                 String type = c.getContentType();
-                reply = type != null && type.startsWith("text/event-stream") ? sse(in,id) : new JSONObject(read(in));
+                boolean stream = type != null && type.toLowerCase(Locale.ROOT).startsWith("text/event-stream");
+                reply = stream ? sse(new BufferedInputStream(in),id) : new JSONObject(read(in));
             }
             if (reply.optInt("id",-1) != id) throw new Rejected("滴滴回复编号不匹配");
             JSONObject err = reply.optJSONObject("error"), result = reply.optJSONObject("result");
@@ -234,8 +235,10 @@ final class GatewayClient {
             line.reset();
             if (s.startsWith("data:")) event.append(s.substring(5).trim()).append('\n');
             else if (s.isEmpty() && event.length()>0) {
-                JSONObject item=new JSONObject(event.toString());
-                if (item.optInt("id",-1)==id) return item;
+                JSONObject item=null;
+                // 跳过心跳等非 JSON 事件，继续等待编号匹配的回复。
+                try { item=new JSONObject(event.toString()); } catch (org.json.JSONException ignored) { }
+                if (item!=null && item.optInt("id",-1)==id) return item;
                 event.setLength(0);
             }
         }
@@ -651,7 +654,8 @@ final class GatewayClient {
         } catch (RateLimited e) {
             long previous = prefs(c).getLong(QUERY_BACKOFF, 0);
             long backoff = Math.max(MIN_QUERY_BACKOFF, Math.min(previous * 2, MAX_QUERY_BACKOFF));
-            long delay = Math.max(backoff, e.retryAfterMs);
+            // 服务端给的 Retry-After 也不超过 15 分钟，避免异常值把查单长时间锁死。
+            long delay = Math.min(Math.max(backoff, e.retryAfterMs), MAX_QUERY_BACKOFF);
             prefs(c).edit().putLong(QUERY_RETRY_AT, System.currentTimeMillis() + delay)
                     .putLong(QUERY_BACKOFF, backoff).apply();
             throw queryRateLimitMessage(delay);
@@ -659,7 +663,8 @@ final class GatewayClient {
     }
 
     static long queryRetryDelay(Context c) {
-        return Math.max(0, prefs(c).getLong(QUERY_RETRY_AT, 0) - System.currentTimeMillis());
+        // 退避时刻按墙钟保存；手表校时回拨时剩余时间可能变得很长，这里同样封顶。
+        return Math.min(MAX_QUERY_BACKOFF, Math.max(0, prefs(c).getLong(QUERY_RETRY_AT, 0) - System.currentTimeMillis()));
     }
 
     private static Rejected queryRateLimitMessage(long remaining) {

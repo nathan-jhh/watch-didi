@@ -4,6 +4,8 @@
 #   不给路径时用 dist/ 里最新的 APK（先运行 scripts/build.sh，或从 Releases 下载放进 dist/）。
 #   ADB_SERIAL=<设备名>  连了多台设备时指定手表
 set -euo pipefail
+apk=${1:-}
+[[ -z $apk || $apk == /* ]] || apk=$PWD/$apk   # 相对路径按调用时的目录解析
 cd "$(dirname "$0")/.."
 source scripts/common.sh
 
@@ -18,7 +20,6 @@ info "目标设备：$dev（型号 ${model:-未知}，Android API ${sdk:-?}，AB
 [[ $abi == *arm* ]] || die "该设备不是 ARM 架构，滴图地图 SDK 不支持。"
 
 # 没指定 APK 时，按设备支持的 ABI 顺序在 dist/ 里挑对应的包。
-apk=${1:-}
 if [[ -z $apk ]]; then
     IFS=, read -ra abis <<< "$abi"
     for a in "${abis[@]}"; do
@@ -37,6 +38,6 @@ info "已安装并打开。"
 
 if [[ -t 0 ]]; then
     printf '现在写入滴滴 MCP Key 吗？[Y/n] ' >&2
-    read -r yn
+    read -r yn || yn=n
     [[ $yn == [nN]* ]] || ADB_SERIAL=$dev scripts/set-keys.sh
 fi

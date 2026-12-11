@@ -8,6 +8,10 @@
 #   ADB_SERIAL=<设备名>                 连了多台设备时指定手表
 # Key 只在手表本机用 Android Keystore 加密保存，本脚本不在电脑上留副本。
 set -euo pipefail
+# 先把相对路径的 Key 文件换成绝对路径，再切到仓库目录。
+abs() { [[ -z $1 || $1 == /* ]] && printf '%s' "$1" || printf '%s/%s' "$PWD" "$1"; }
+MCP_KEY_FILE=$(abs "${MCP_KEY_FILE:-}")
+MAP_KEY_FILE=$(abs "${MAP_KEY_FILE:-}")
 cd "$(dirname "$0")/.."
 source scripts/common.sh
 
@@ -37,7 +41,7 @@ read_key() {  # $1 提示  $2 文件变量名
         key=$(tr -d ' \r\n\t' < "$file")
     else
         printf '%s' "$1" >&2
-        IFS= read -rs key; printf '\n' >&2
+        IFS= read -rs key || true; printf '\n' >&2
         key=$(printf '%s' "$key" | tr -d ' \r\n\t')
     fi
     printf '%s' "$key"
@@ -52,8 +56,8 @@ valid_key() {
 
 call() {  # $1 方法  $2 Key
     local res
-    # Key 只含 Base64 字符（已校验），用单引号原样传给手表上的 shell。
-    res=$("${A[@]}" shell "content call --uri $URI --method $1 --arg '$2'" 2>&1 || true)
+    # Key 经标准输入交给手表上的 shell，不出现在电脑端 adb 的命令行参数里（ps 看不到）。
+    res=$(printf '%s\n' "$2" | "${A[@]}" shell "IFS= read -r k && content call --uri $URI --method $1 --arg \"\$k\"" 2>&1 || true)
     local msg
     msg=$(printf '%s' "$res" | sed -n 's/.*message=\(.*\)}\].*/\1/p' | sed 's/, ok=.*//')
     if printf '%s' "$res" | grep -q 'ok=true'; then
@@ -64,27 +68,31 @@ call() {  # $1 方法  $2 Key
     fi
 }
 
-ok=0
+ok=0 refresh=0
+# 全部写完后再重开一次应用刷新首页；写入过程中不重启，避免和下一项写入撞车。
+# 更换 MCP Key 前应用已确认没有进行中的行程，重开应用不会打断查单。
+finish() {
+    if [[ $refresh == 1 ]]; then
+        "${A[@]}" shell am force-stop "$PKG"
+        "${A[@]}" shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1
+    fi
+    exit $ok
+}
 if [[ $want_mcp == 1 ]]; then
     key=$(read_key "粘贴滴滴 MCP Key（来自 mcp.didichuxing.com 控制台）：" MCP_KEY_FILE)
     valid_key "$key" 256 || die "滴滴 MCP Key 格式不对，请复制完整的 Key。"
     info "正在让手表向滴滴验证 Key（需要手表已联网）…"
-    if call mcp "$key"; then
-        # 刷新首页。更换 MCP Key 前应用已确认没有进行中的行程，重开应用不会打断查单。
-        "${A[@]}" shell am force-stop "$PKG"
-        "${A[@]}" shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1
-    else
-        ok=1
-    fi
+    if call mcp "$key"; then refresh=1; else ok=1; fi
 fi
 if [[ $want_map == 1 ]]; then
     if [[ -z ${MAP_KEY_FILE:-} && $want_mcp == 1 ]]; then
         printf '要设置滴图地图 Key 吗？（可选，用于地图选点和接驾地图）[y/N] ' >&2
-        read -r yn; [[ $yn == [yY]* ]] || { exit $ok; }
+        read -r yn || yn=n
+        [[ $yn == [yY]* ]] || finish
     fi
     key=$(read_key "粘贴滴图地图 Key：" MAP_KEY_FILE)
     valid_key "$key" 2048 || die "地图 Key 格式不对，请复制完整的 Key。"
     call map "$key" || ok=1
 fi
 unset key
-exit $ok
+finish

@@ -41,6 +41,7 @@ final class WatchMap {
     static synchronized void setPrivacyAgreed(Context c, boolean agreed) {
         GatewayClient.prefs(c).edit().putBoolean(PRIVACY_PREF, agreed).apply();
         if (!agreed && initializedKey != null) {
+            DiDiAuth.destroy();
             DMapMapViewClientPrivacy.updatePrivacyAgree(c.getApplicationContext(), false);
             initializedKey = null;
         }
@@ -52,6 +53,7 @@ final class WatchMap {
             throw new GatewayClient.Rejected("使用地图前，请在「设置 › 滴图地图」阅读并同意隐私说明");
         String key = SecretStore.loadMap(c);
         if (key.equals(initializedKey)) return;
+        if (initializedKey != null) DiDiAuth.destroy();  // 更换 Key：先释放旧的鉴权句柄
         Context app = c.getApplicationContext();
         // 隐私说明已在 mapKey 页面展示（含滴图隐私政策），且用户已点「同意」。
         DMapMapViewClientPrivacy.updatePrivacyShow(app, true, true);

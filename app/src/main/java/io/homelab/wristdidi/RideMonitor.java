@@ -27,6 +27,9 @@ public final class RideMonitor extends Service {
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(android.os.Looper.getMainLooper());
     private int previous = -1;
+    /** 最近一次收到的启动请求编号；停止时只在没有更新的请求时才真正停止。 */
+    private int lastStartId;
+    private Notification current;
     private boolean alive, polling;
     private long lastPollAt;
 
@@ -42,12 +45,16 @@ public final class RideMonitor extends Service {
         alive = true;
         NotificationChannel channel = new NotificationChannel(CHANNEL, "腕上行程提醒", NotificationManager.IMPORTANCE_LOW);
         getSystemService(NotificationManager.class).createNotificationChannel(channel);
-        startForeground(NOTICE, notice("正在查询行程", true));
+        current = notice("正在查询行程", true);
+        startForeground(NOTICE, current);
         // 有进行中行程期间不让系统切到低功耗芯片表盘，抬腕即可看到行程（见 SmartModeHold）。
-        io.execute(() -> SmartModeHold.set(true));
+        SmartModeHold.request(true);
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        // 每次 startForegroundService() 都对应一次 startForeground()，避免与停止撞车时系统判定未进入前台。
+        lastStartId = startId;
+        startForeground(NOTICE, current);
         String action = intent == null ? null : intent.getAction();
         boolean recent = lastPollAt > 0 && SystemClock.elapsedRealtime() - lastPollAt < MIN_FOREGROUND_GAP;
         // 实测 OPPO 手表息屏后后台查单会暂停（可唤醒闹钟也被降级），
@@ -102,7 +109,7 @@ public final class RideMonitor extends Service {
         if (!alive) return;
         if (order == null) {
             broadcast();
-            stopSelf();
+            stopSelfResult(lastStartId);
             return;
         }
         int status = order.optInt("status", -1);
@@ -122,9 +129,12 @@ public final class RideMonitor extends Service {
         previous = status;
         String detail = order.optString("label");
         if (!order.optString("plate").isEmpty()) detail += " · " + order.optString("plate");
-        if (!ended) getSystemService(NotificationManager.class).notify(NOTICE, notice(detail, true));
+        if (!ended) {
+            current = notice(detail, true);
+            getSystemService(NotificationManager.class).notify(NOTICE, current);
+        }
         broadcast();
-        if (!GatewayClient.active(order)) stopSelf();
+        if (!GatewayClient.active(order)) stopSelfResult(lastStartId);
         else schedule(GatewayClient.confirmingEnd() ? 15000 : status == 2 || status == 4 ? 60000 : 30000);
     }
 
@@ -143,7 +153,7 @@ public final class RideMonitor extends Service {
         alive = false;
         main.removeCallbacksAndMessages(null);
         io.shutdownNow();
-        SmartModeHold.set(false);
+        SmartModeHold.request(false);
         stopForeground(true);
         super.onDestroy();
     }

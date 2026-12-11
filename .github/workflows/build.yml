@@ -6,8 +6,9 @@ on:
     tags: ['v*']
   pull_request:
 
+# 默认只读；只有发布 Release 的作业单独拿写权限。
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   apk:
@@ -26,7 +27,9 @@ jobs:
           yes | "$sdkm" --licenses > /dev/null || true
           "$sdkm" "platforms;android-30" "build-tools;34.0.0" > /dev/null
 
+      # 只在推送到本仓库（main 或版本标签）时注入签名；拉取请求的构建一律用临时调试签名。
       - name: 配置签名（有 Secrets 时）
+        if: github.event_name == 'push'
         env:
           KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
@@ -35,11 +38,13 @@ jobs:
         run: |
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > release.p12
+            # properties 文件里反斜杠是转义符，写入前转义，避免密码含 \ 时被改写。
+            esc() { printf '%s' "$1" | sed 's/\\/\\\\/g'; }
             {
               echo "storeFile=release.p12"
-              echo "storePassword=$STORE_PASSWORD"
-              echo "keyAlias=$KEY_ALIAS"
-              echo "keyPassword=$KEY_PASSWORD"
+              echo "storePassword=$(esc "$STORE_PASSWORD")"
+              echo "keyAlias=$(esc "$KEY_ALIAS")"
+              echo "keyPassword=$(esc "$KEY_PASSWORD")"
               echo "storeType=PKCS12"
             } > keystore.properties
             echo "使用仓库配置的发布签名"
@@ -71,9 +76,22 @@ jobs:
           path: |
             dist/*.apk
             dist/*.zip
+            dist/release-notes.md
+
+  # 发布作业不检出、不运行仓库代码，只把上一步的产物上传到 Release。
+  release:
+    needs: apk
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: watch-didi-apk
+          path: dist
 
       - name: 发布 Release
-        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           body_path: dist/release-notes.md

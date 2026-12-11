@@ -3,6 +3,8 @@ package io.homelab.wristdidi;
 import android.os.IBinder;
 import android.os.Parcel;
 import android.util.Log;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * 有进行中行程时，让手表抬腕显示 Android 表盘，而不是低功耗芯片画的表盘。
@@ -27,9 +29,16 @@ final class SmartModeHold {
     /** 交易号取自手表 wear-framework.jar 的 IBmManager.Stub（OWW212 A.90）。 */
     private static final int SET_STANDARD_STATE = 30, GET_STANDARD_STATE = 31;
 
+    /** 所有登记／撤销都在同一条后台线程上按调用顺序执行：避免乱序把状态锁在开启，也不在主线程做跨进程调用。 */
+    private static final ExecutorService SERIAL = Executors.newSingleThreadExecutor();
+
     private SmartModeHold() { }
 
-    static void set(boolean on) {
+    static void request(boolean on) {
+        SERIAL.execute(() -> set(on));
+    }
+
+    private static void set(boolean on) {
         try {
             IBinder b = binder();
             if (b == null) { Log.w(TAG, "bm.manager 不存在"); return; }

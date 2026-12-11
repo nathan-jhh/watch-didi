@@ -33,14 +33,18 @@ if (!dimapAar.isFile() || sha256(dimapAar) != dimapSha256) {
     def conn = new URL(url).openConnection()
     conn.connectTimeout = 30000
     conn.readTimeout = 300000
-    conn.inputStream.withStream { input -> part.withOutputStream { it << input } }
+    try {
+        conn.inputStream.withStream { input -> part.withOutputStream { it << input } }
+    } catch (IOException e) {
+        part.delete()  // 下载中断时不留半截文件
+        throw new GradleException("下载滴图地图 SDK 失败：${e.message}。请检查网络或代理后重试", e)
+    }
     def got = sha256(part)
     if (got != dimapSha256) {
         part.delete()
         throw new GradleException("滴图地图 SDK 校验失败（SHA-256 $got），请稍后重试或检查网络代理")
     }
-    dimapAar.delete()
-    part.renameTo(dimapAar)
+    java.nio.file.Files.move(part.toPath(), dimapAar.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
 }
 
 // 国内网络可设环境变量 WATCH_DIDI_MIRROR=aliyun，优先使用阿里云镜像。

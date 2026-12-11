@@ -107,6 +107,8 @@ public final class MainActivity extends Activity {
     private boolean monitorRequested;
     private boolean mutationPending;
     private WatchLocation locationRequest;
+    /** 地图选点「定位中」闪烁动画；离开页面或取消定位时必须停止，否则无限循环、拖住界面。 */
+    private android.animation.ObjectAnimator locateBlink;
     private Runnable resumeLocationAfterPermission;
     private Runnable locationPermissionDenied;
     private Runnable locationInterrupted;
@@ -172,7 +174,9 @@ public final class MainActivity extends Activity {
 
     /**
      * 接驾页演示（仅调试版有效，正式版忽略）：用 adb 传入行程状态、车型、车牌和司机坐标，
-     * 不发网络请求，用于在没有真实行程时验证接驾页和车头朝向。用法见 README「接驾页演示」。
+     * 不发网络请求，用于在没有真实行程时验证接驾页和车头朝向。例如：
+     * adb shell am start -n io.homelab.wristdidi/.MainActivity -a io.homelab.wristdidi.PICKUP_DEMO \
+     *   --es status 1 --es dlat 39.9087 --es dlng 116.3975 --es plat 39.9090 --es plng 116.3980
      */
     private JSONObject demoRide;
 
@@ -241,6 +245,7 @@ public final class MainActivity extends Activity {
     }
 
     private void releaseMap() {
+        stopLocateBlink();
         if (mapFrame == null) return;
         try {
             if (activityResumed) mapFrame.map.onPause();
@@ -258,17 +263,6 @@ public final class MainActivity extends Activity {
         framedState = -1;
         pickupHandler.removeCallbacks(pickupIdle);
         pickupHandler.removeCallbacks(pickupRelabel);
-    }
-
-    /** 在当前页加一块地图；未设置 Key 或初始化失败时显示原因并返回 null。 */
-    private WatchMap.Frame addMap(int heightDp, boolean interactive) {
-        WatchMap.Frame frame = createMap(interactive);
-        if (frame == null) return null;
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(heightDp));
-        params.bottomMargin = dp(ROW_GAP);
-        body.addView(frame, params);
-        startMap(frame);
-        return frame;
     }
 
     /** 初始化 SDK 并新建地图；失败时在页面上写原因并返回 null。加入布局后调用 startMap。 */
@@ -673,7 +667,7 @@ public final class MainActivity extends Activity {
         if (!message.isEmpty()) add(text(message, 13, ORANGE), 4);
         Runnable choices = () -> pickupChoices("");
         action("使用手表定位", false, true, () -> locate(choices));
-        action("在地图上选点", false, true, () -> mapPicker(choices));
+        if (SecretStore.mapConfigured(this)) action("在地图上选点", false, true, () -> mapPicker(choices));
         action("手动搜索上车点", false, true, () -> openPickupSearch(choices));
         addFrequentPickups(choices, this::pickupChoices);
     }
@@ -993,13 +987,16 @@ public final class MainActivity extends Activity {
                 // 定位中：灰色缓慢闪烁（约 1.2 秒一明一暗），结束后按结果恢复颜色。
                 locating[0] = true;
                 locate.setColor(MUTED);
+                stopLocateBlink();
                 android.animation.ObjectAnimator blink = android.animation.ObjectAnimator.ofFloat(locate, "alpha", 1f, 0.45f);
+                locateBlink = blink;
                 blink.setDuration(1200);
                 blink.setRepeatMode(android.animation.ValueAnimator.REVERSE);
                 blink.setRepeatCount(android.animation.ValueAnimator.INFINITE);
                 blink.start();
                 Runnable done = () -> {
                     blink.cancel();
+                    if (locateBlink == blink) locateBlink = null;
                     locate.setAlpha(1f);
                     locating[0] = false;
                     refreshLocate.run();
@@ -1376,7 +1373,7 @@ public final class MainActivity extends Activity {
                 add(text((eta.isEmpty() ? "" : "约 " + eta + " 分钟  ") +
                         (distance.isEmpty() ? "" : distance + " 公里"), 13, MUTED), 4);
             if (state >= 1 && state <= 4) {
-                String mapLabel = SecretStore.mapConfigured(this) ? "查看地图" : (state >= 3 ? "实时位置" : "司机位置");
+                String mapLabel = mapReady() ? "查看地图" : (state >= 3 ? "实时位置" : "司机位置");
                 action(mapLabel, false, true, this::driverLocation);
                 String phone = ride.optString("phone");
                 if (!phone.isEmpty()) action("联系司机", false, true, () -> contact(phone));
@@ -1415,13 +1412,20 @@ public final class MainActivity extends Activity {
         return line;
     }
 
-    /** 文字版位置页：没有滴图 Key 或地图初始化失败时使用。 */
+    /** 地图能否使用：已设置地图 Key，且用户已同意滴图隐私说明。 */
+    private boolean mapReady() {
+        return SecretStore.mapConfigured(this) && WatchMap.privacyAgreed(this);
+    }
+
+    /** 文字版位置页：没有滴图 Key、未同意隐私说明或地图初始化失败时使用。 */
     private void driverLocationText() {
         boolean inTrip = ride != null && ride.optInt("status") >= 3;
         begin(inTrip ? "行程位置" : "接驾指引", () -> renderRide(""));
         showingRideAction = showingDriverPosition = true;
         driverStatusText = text(driverStatus(), 14, ORANGE);
         add(driverStatusText, 4);
+        if (SecretStore.mapConfigured(this) && !WatchMap.privacyAgreed(this))
+            add(text("地图未启用：在「设置 › 滴图地图」同意隐私说明后可查看地图", 11, MUTED), 4);
         add(text(inTrip ? "当前位置" : "司机位置", 12, MUTED), 2);
         driverPositionText = text(inTrip ? "正在查当前位置…" : "正在查司机位置…", 16, INK);
         add(driverPositionText, 5);
@@ -1450,7 +1454,7 @@ public final class MainActivity extends Activity {
      * 拖动后显示放大缩小和回到取景，5 秒无操作自动回到取景。司机为按车型和颜色绘制的小车，车头朝行驶方向。
      */
     private void driverLocation() {
-        if (!SecretStore.mapConfigured(this)) { driverLocationText(); return; }
+        if (!mapReady()) { driverLocationText(); return; }
         begin(ride != null && ride.optInt("status") >= 3 ? "实时地图" : "接驾", () -> renderRide(""));
         showingRideAction = showingDriverPosition = true;
         WatchMap.Frame frame = createMap(true);
@@ -1977,7 +1981,13 @@ public final class MainActivity extends Activity {
         locationRequest.start(this);
     }
 
+    private void stopLocateBlink() {
+        if (locateBlink != null) locateBlink.cancel();
+        locateBlink = null;
+    }
+
     private void stopLocation() {
+        stopLocateBlink();
         if (locationRequest != null) locationRequest.cancel();
         locationRequest = null;
         locationInterrupted = null;
